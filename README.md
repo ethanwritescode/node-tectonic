@@ -4,17 +4,14 @@
 
 Compile LaTeX to PDF from Node.js without installing TeX.
 
-This wraps the [Tectonic](https://tectonic-typesetting.github.io/) engine and
-ships the native binary for your platform as an npm optional dependency, the
-same way esbuild distributes its binaries. Tectonic itself downloads LaTeX
-packages on demand the first time a document uses them, so there's no TeX Live
-install anywhere in the picture. Downloaded packages are cached under the OS
-cache directory, so only the first compile needs network access.
+This package ships [Tectonic 0.17.0](https://github.com/tectonic-typesetting/tectonic/releases/tag/tectonic%400.17.0)
+as a native binary for your platform via an npm optional dependency.
+Tectonic downloads LaTeX packages on demand and caches them for later builds.
+See [offline deployments](#network-and-offline-deployments) to compile without
+network access.
 
 If the first download fails, `compile()` returns `success: false` with
-`failure.code === "network"` and an actionable message. This includes a known
-Tectonic 0.16.9 macOS failure mode where its networking layer prints a Rust
-panic in a locked-down process sandbox.
+`failure.code === "network"` and an actionable message.
 
 ## Install
 
@@ -93,9 +90,13 @@ choose one of these strategies:
 
 After all required resources are cached, `onlyCached: true` instructs Tectonic
 to use only those cached resources. It does not populate an empty cache.
-Tectonic 0.16.9 on macOS may still initialize its networking layer before
-honoring that mode, so a locked-down process sandbox can still trigger the
-native panic described above; the wrapper reports it as a `network` failure.
+
+**Upgrading to 1.2.0 on macOS** — Tectonic 0.17.0 uses
+`~/Library/Caches/TectonicProject.Tectonic/` instead of
+`~/Library/Caches/Tectonic/`. Before going offline, compile your documents
+once with network access and a writable cache, then test with
+`onlyCached: true`. Run `npx tectonic -X show user-cache-dir` to check the
+active bundle cache path.
 
 ### Next.js and serverless deployments
 
@@ -140,25 +141,29 @@ bin/tectonic.js           CLI shim
 lib/platforms.js          platform table and version pin
 lib/binary.js             binary resolution
 npm/<platform>/           one publishable package per platform
-scripts/fetch-binaries.js downloads release binaries into npm/*/bin
+scripts/fetch-binaries.js verifies and extracts release binaries into npm/*/bin
+scripts/checksums.json    SHA-256 digests for the pinned release archives
 scripts/set-version.js    bumps the version across all manifests
 ```
 
-Releasing (CI publishes on tag, needs an `NPM_TOKEN` repo secret):
+The release workflow publishes when you push a version tag. Configure npm
+trusted publishing for `release.yml` on all six packages or provide a valid
+`NPM_TOKEN` repository secret.
 
 ```bash
-node scripts/set-version.js 1.1.0
-git commit -am "v1.1.0"
-git tag v1.1.0
-git push origin main v1.1.0
+node scripts/set-version.js 1.2.0
+git commit -am "Release node-tectonic 1.2.0"
+git tag -a v1.2.0 -m "v1.2.0"
+git push origin main v1.2.0
 ```
 
 The workflow publishes the platform packages before the root package, since
 the root's optionalDependencies have to exist on the registry first. Versions
 that are already published get skipped, so reruns are safe.
 
-To ship a newer engine, bump `TECTONIC_VERSION` in `lib/platforms.js` and cut
-a release.
+To ship a newer engine, bump `TECTONIC_VERSION` in `lib/platforms.js` and
+update `scripts/checksums.json` with the archive digests from the upstream
+GitHub release. Run `npm run fetch` to verify all five downloads.
 
 ## License
 

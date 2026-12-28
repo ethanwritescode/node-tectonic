@@ -1,10 +1,7 @@
 name: release
 
 # Publishes the platform packages and then the root package when a version
-# tag is pushed. Needs an NPM_TOKEN automation token in the repo secrets.
-#
-#   node scripts/set-version.js 1.0.1
-#   git commit -am "v1.0.1" && git tag v1.0.1 && git push --follow-tags
+# tag is pushed. See the release instructions in README.md.
 
 on:
   push:
@@ -20,12 +17,13 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
       - name: check tag against package version
         if: github.event_name == 'push'

@@ -16,7 +16,8 @@ const {
   diagnoseCompileFailure,
   looksLikeNetworkFailure,
 } = require("../lib/diagnostics");
-const { PLATFORMS, currentKey } = require("../lib/platforms");
+const { PLATFORMS, assetName, currentKey } = require("../lib/platforms");
+const checksums = require("../scripts/checksums.json");
 
 async function main() {
   const expectedPackage = PLATFORMS[currentKey()].pkg;
@@ -27,7 +28,10 @@ async function main() {
   assert.strictEqual(version.exitCode, 0, version.stderr);
   assert.strictEqual(version.signal, null);
   assert.strictEqual(version.timedOut, false);
-  assert.match(`${version.stdout}\n${version.stderr}`, new RegExp(tectonicVersion));
+  assert.strictEqual(
+    `${version.stdout}\n${version.stderr}`.trim(),
+    `Tectonic ${tectonicVersion}`
+  );
 
   assert.throws(
     () => run("--version"),
@@ -135,6 +139,7 @@ event loop thread panicked`;
   );
   const rootPackage = require("../package.json");
   for (const [key, spec] of Object.entries(PLATFORMS)) {
+    assert.match(checksums[assetName(spec)], /^[a-f0-9]{64}$/, key);
     assert.ok(
       resolverSource.includes(`require("${spec.pkg}")`),
       `${spec.pkg} must use a literal require()`
@@ -145,6 +150,7 @@ event loop thread panicked`;
       fs.readFileSync(path.join(platformDir, "package.json"), "utf8")
     );
     assert.strictEqual(platformPackage.name, spec.pkg);
+    assert.strictEqual(platformPackage.version, rootPackage.version);
     assert.strictEqual(
       platformPackage.version,
       rootPackage.optionalDependencies[spec.pkg]

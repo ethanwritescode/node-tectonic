@@ -13,6 +13,7 @@ const os = require("os");
 const path = require("path");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
+const checksums = require("./checksums.json");
 
 const {
   PLATFORMS,
@@ -56,13 +57,19 @@ function fetchOne(key) {
   }
 
   const url = downloadUrl(spec);
+  const archive = assetName(spec);
+  const expected = checksums[archive];
+  if (!expected) throw new Error(`No SHA-256 checksum for ${archive}`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tectonic-fetch-"));
-  const archivePath = path.join(tmp, assetName(spec));
+  const archivePath = path.join(tmp, archive);
 
   try {
     console.log(`${key}: downloading ${url}`);
-    execFileSync("curl", ["-fsSL", "-o", archivePath, url], { stdio: "inherit" });
+    execFileSync("curl", ["-fsSL", "--retry", "3", "-o", archivePath, url], { stdio: "inherit" });
 
+    if (sha256(archivePath) !== expected) {
+      throw new Error(`SHA-256 mismatch for ${archive}`);
+    }
     extract(archivePath, tmp, spec);
 
     const extracted = path.join(tmp, spec.binary);
